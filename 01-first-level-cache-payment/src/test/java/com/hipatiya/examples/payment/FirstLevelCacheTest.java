@@ -3,16 +3,24 @@ package com.hipatiya.examples.payment;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import jakarta.persistence.CacheRetrieveMode;
+import jakarta.persistence.CacheStoreMode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PersistenceException;
+import jakarta.persistence.TypedQuery;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.stream.Stream;
+import org.hibernate.CacheMode;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,13 +99,63 @@ class FirstLevelCacheTest {
     return Stream.of(
         Named.of("find", (em, account) -> em.find(Account.class, ID, LockModeType.PESSIMISTIC_WRITE)),
         Named.of("lock", (em, account) -> em.lock(account, LockModeType.PESSIMISTIC_WRITE)),
+        Named.of("query", (em, account) -> lockingQuery(em).getSingleResult()),
+        // these settings are about the second-level cache, they do not refresh the entity
         Named.of(
-            "query",
+            "find, cache hints",
+            (em, account) -> em.find(Account.class, ID, LockModeType.PESSIMISTIC_WRITE, CACHE_HINTS)),
+        Named.of(
+            "query, cache hints",
+            (em, account) -> {
+              TypedQuery<Account> query = lockingQuery(em);
+              CACHE_HINTS.forEach(query::setHint);
+              query.getSingleResult();
+            }),
+        Named.of(
+            "query, CacheMode.REFRESH",
             (em, account) ->
-                em.createQuery("select a from Account a where a.id = :id", Account.class)
-                    .setParameter("id", ID)
-                    .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-                    .getSingleResult()));
+                lockingQuery(em).setHint("org.hibernate.cacheMode", CacheMode.REFRESH).getSingleResult()));
+  }
+
+  private static final Map<String, Object> CACHE_HINTS =
+      Map.of(
+          "jakarta.persistence.cache.retrieveMode", CacheRetrieveMode.BYPASS,
+          "jakarta.persistence.cache.storeMode", CacheStoreMode.REFRESH);
+
+  private static TypedQuery<Account> lockingQuery(EntityManager em) {
+    return em.createQuery("select a from Account a where a.id = :id", Account.class)
+        .setParameter("id", ID)
+        .setLockMode(LockModeType.PESSIMISTIC_WRITE);
+  }
+
+  /** CacheMode.REFRESH_SESSION exists in Hibernate 7.4, but not in 6.6 or 5.6. */
+  @Test
+  void refreshSessionRefreshesTheEntity() {
+    Optional<CacheMode> refreshSession =
+        Arrays.stream(CacheMode.values()).filter(mode -> mode.name().equals("REFRESH_SESSION")).findFirst();
+    assumeTrue(refreshSession.isPresent());
+    db.run(
+        em -> {
+          Account account = em.find(Account.class, ID);
+          otherPaymentWithdraws80();
+          lockingQuery(em).setHint("org.hibernate.cacheMode", refreshSession.get()).getSingleResult();
+          assertEquals(20, account.getBalance());
+        });
+  }
+
+  /** "balance - 50" keeps the other withdrawal, but the decision was still made with the old balance. */
+  @Test
+  void decrementWithoutAConditionOverdrawsTheAccount() {
+    db.run(
+        em -> {
+          Account account = em.find(Account.class, ID);
+          otherPaymentWithdraws80();
+          assertTrue(account.getBalance() >= 50);
+          em.createQuery("update Account a set a.balance = a.balance - 50 where a.id = :id")
+              .setParameter("id", ID)
+              .executeUpdate();
+        });
+    assertEquals(-30, balanceInDatabase());
   }
 
   @ParameterizedTest

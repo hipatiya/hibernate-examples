@@ -24,6 +24,10 @@ An account holds 100. Our payment reads it, another payment withdraws 80, then w
 | On the first read (`find` with `PESSIMISTIC_WRITE`) | 20 | Rejected |
 | Later, with `refresh` and `PESSIMISTIC_WRITE` | 20 | Rejected |
 | No lock, entity has `@Version` | 100 | `OptimisticLockException` |
+| `balance = balance - 50`, no condition | 100 | Approved; the account ends at -30 |
+
+Cache hints (`BYPASS`, `REFRESH`) do not change the first row. `CacheMode.REFRESH_SESSION` in Hibernate 7.4 does refresh
+the entity; 6.6 and 5.6 do not have it.
 
 Start with [`Payments.java`](01-first-level-cache-payment/src/main/java/com/hipatiya/examples/payment/Payments.java),
 then read

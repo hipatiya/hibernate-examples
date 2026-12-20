@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence" version="3.0">
+  <persistence-unit name="catalogue" transaction-type="RESOURCE_LOCAL">
+    <class>com.hipatiya.examples.catalogue.Product</class>
+    <class>com.hipatiya.examples.catalogue.UncachedProduct</class>
+    <class>com.hipatiya.examples.catalogue.VersionedProduct</class>
+    <class>com.hipatiya.examples.catalogue.ProductWithStock</class>
+    <class>com.hipatiya.examples.catalogue.Stock</class>
+    <class>com.hipatiya.examples.catalogue.CachedStock</class>
+    <class>com.hipatiya.examples.catalogue.Order</class>
+    <exclude-unlisted-classes>true</exclude-unlisted-classes>
+    <shared-cache-mode>ENABLE_SELECTIVE</shared-cache-mode>
+    <properties>
+      <property name="hibernate.cache.region.factory_class" value="jcache"/>
+      <property name="hibernate.cache.use_second_level_cache" value="true"/>
+      <property name="hibernate.cache.use_query_cache" value="true"/>
+      <property name="hibernate.javax.cache.missing_cache_strategy" value="fail"/>
+    </properties>
+  </persistence-unit>
+</persistence>

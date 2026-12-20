@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence" version="3.0">
+  <persistence-unit name="stock" transaction-type="RESOURCE_LOCAL">
+    <class>com.hipatiya.examples.stock.Product</class>
+    <class>com.hipatiya.examples.stock.UnversionedProduct</class>
+    <exclude-unlisted-classes>true</exclude-unlisted-classes>
+  </persistence-unit>
+</persistence>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.hipatiya.examples</groupId>
+    <artifactId>hibernate-examples</artifactId>
+    <version>1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>bulk-insert</artifactId>
+
+  <properties>
+    <!-- insertMultiple() is new in Hibernate 7, so its test is left out on the older versions -->
+    <tests.left.out>none</tests.left.out>
+  </properties>
+
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <testExcludes>
+            <testExclude>${tests.left.out}</testExclude>
+          </testExcludes>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>hibernate-6.6</id>
+      <properties>
+        <tests.left.out>**/InsertMultipleTest.java</tests.left.out>
+      </properties>
+    </profile>
+    <profile>
+      <id>hibernate-5.6</id>
+      <properties>
+        <tests.left.out>**/InsertMultipleTest.java</tests.left.out>
+      </properties>
+    </profile>
+  </profiles>
+</project>

@@ -305,6 +305,50 @@ class StockTest {
     assertEquals(9, stockInDatabase());
   }
 
+  /** With only @Version the rows are locked when the changes are written, so opposite orders deadlock here too. */
+  @Test
+  void versionedOrdersInOppositeOrderDeadlockToo() throws Exception {
+    CyclicBarrier bothHoldOne = new CyclicBarrier(2);
+    List<Future<String>> orders = new ArrayList<>();
+    for (Long[] basket : List.of(new Long[] {ID, OTHER_ID}, new Long[] {OTHER_ID, ID})) {
+      orders.add(
+          threads.submit(
+              () -> {
+                try {
+                  db.run(
+                      em -> {
+                        em.find(Product.class, basket[0]).decreaseStock(1);
+                        em.flush();
+                        await(bothHoldOne);
+                        em.find(Product.class, basket[1]).decreaseStock(1);
+                      });
+                  return "sold";
+                } catch (PersistenceException e) {
+                  return sqlState(e);
+                }
+              }));
+    }
+    List<String> outcomes = new ArrayList<>();
+    for (Future<String> order : orders) {
+      outcomes.add(order.get(30, TimeUnit.SECONDS));
+    }
+    outcomes.sort(null);
+    assertEquals(List.of("40P01", "sold"), outcomes);
+  }
+
+  @Test
+  void aProductLoadedBeforeTheConditionalUpdateKeepsTheOldStock() {
+    db.run(
+        em -> {
+          Product product = em.find(Product.class, ID);
+          new Orders(em, NO_PRICING).buyWithConditionalUpdate(ID, 3);
+          assertEquals(10, product.getStock());
+          assertSame(product, em.find(Product.class, ID));
+          em.refresh(product);
+          assertEquals(7, product.getStock());
+        });
+  }
+
   // --- helpers
 
   record Result(int sold, int outOfStock, int conflicts) {}

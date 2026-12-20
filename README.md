@@ -3,8 +3,9 @@
 Small, runnable projects behind the Hibernate posts on the [Hipatiya blog](https://www.hipatiya.com/en/blog).
 Each module shows one problem, the code that causes it and the code that avoids it, as tests you can run.
 
-You need Java 21 or later (only `04-threads` needs it, for virtual threads; the rest is compiled for 17). The tests start their own PostgreSQL 18 (an embedded binary), so there is no database or
-Docker to set up. The first run downloads the dependencies.
+You need Java 21 or later (only `04-threads` needs it, for virtual threads; the rest is compiled for 17). The tests
+start their own PostgreSQL 18 (an embedded binary), so there is no database or Docker to set up. The first run downloads
+the dependencies.
 
 ```bash
 ./mvnw test                    # Hibernate 7.4
@@ -49,8 +50,9 @@ same numbers on every run.
 | Conditional `update` | 10 | 0 | 20 updates, no reads |
 
 [`Orders.java`](02-version-lock-or-update/src/main/java/com/hipatiya/examples/stock/Orders.java) has the four approaches
-and [`StockTest.java`](02-version-lock-or-update/src/test/java/com/hipatiya/examples/stock/StockTest.java) the tests. They
-also cover a retry in the same transaction, an `update` that leaves the version alone, and a deadlock.
+and [`StockTest.java`](02-version-lock-or-update/src/test/java/com/hipatiya/examples/stock/StockTest.java) the tests.
+They also cover a retry in the same transaction, an `update` that leaves the version alone, and deadlocks: with the
+conditional `update` and with `@Version` alone.
 
 ### 03-transaction-boundary-and-pool
 
@@ -70,8 +72,10 @@ Connections in use after each step of one transaction:
 | `DELAYED_ACQUISITION_AND_HOLD` | 1 | 1 | 1 |
 
 [`Payments.java`](03-transaction-boundary-and-pool/src/main/java/com/hipatiya/examples/boundary/Payments.java) has both
-versions of the payment. `OpenInViewTest` runs Spring's own open-in-view interceptor and shows the connection still held
-after the commit. There is no job that asks the bank about payments left `PENDING`; a real system needs one.
+versions of the payment. `SpringTransactionsTest` shows that a caller with its own transaction undoes the split, and
+that plain JDBC outside a transaction loses its rows once the pool turns autocommit off. `OpenInViewTest` runs Spring's
+own open-in-view interceptor and shows the connection still held after the commit. There is no job that asks the bank
+about payments left `PENDING`; a real system needs one.
 
 ### 04-threads
 
@@ -88,14 +92,16 @@ An order is handed to an `@Async` method that sets its invoice number. Each thre
 
 [`Invoices.java`](04-threads/src/main/java/com/hipatiya/examples/threads/Invoices.java) has the variants and
 [`InvoiceListener.java`](04-threads/src/main/java/com/hipatiya/examples/threads/InvoiceListener.java) starts the work
-after the commit. `SharedEntityManagerTest` puts two threads on one `EntityManager`. `VirtualThreadsTest` runs 200 virtual
-threads against a pool of 10: without a limit most queries fail, with a semaphore of 10, or on 10 platform
-threads, none do. The pool waits only 250 ms in these tests; HikariCP's default is 30 seconds.
+after the commit. `SharedEntityManagerTest` puts two threads on one `EntityManager`. `VirtualThreadsTest` runs 200
+virtual threads against a pool of 10: without a limit most queries fail, with a semaphore of 10, or on 10 platform
+threads, none do. `JobPreconditionsTest` shows where the advice stops working: a cancellation during the job needs
+`@Version`, an event published outside a transaction is dropped, and a semaphore inside the transaction does not help.
+The pool waits only 250 ms in these tests; HikariCP's default is 30 seconds.
 
 ### 05-order-list-queries
 
-1000 orders, each with its own customer and 5 order lines. The screen shows the newest 20 with the customer's name and the
-total.
+1000 orders, each with its own customer and 5 order lines. The screen shows the newest 20 with the customer's name and
+the total.
 
 | Approach | Queries | Rows read |
 | --- | --- | --- |
@@ -107,8 +113,9 @@ total.
 | No entities, the database adds up the lines | 1 | 20 |
 
 [`OrderList.java`](05-order-list-queries/src/main/java/com/hipatiya/examples/orders/OrderList.java) has the queries.
-[`OrderListTest.java`](05-order-list-queries/src/test/java/com/hipatiya/examples/orders/OrderListTest.java) counts queries
-and rows, and also covers eager associations and two collections in one query.
+[`OrderListTest.java`](05-order-list-queries/src/test/java/com/hipatiya/examples/orders/OrderListTest.java) counts
+queries and rows, and also covers eager associations and two collections in one query. `ListPitfallsTest` has the joins
+that repeat an order (5.6 without `distinct`) or lose one (no customer).
 
 ### 06-bulk-insert
 
@@ -123,9 +130,10 @@ and rows, and also covers eager associations and two collections in one query.
 | `StatelessSession`, only the setting, Hibernate 7.4 | 200 | 10000 | 10200 |
 | `StatelessSession`, `setJdbcBatchSize(50)` | 200 | 200 | 400 |
 
-[`ProductImport.java`](06-bulk-insert/src/main/java/com/hipatiya/examples/bulk/ProductImport.java) has the loop with `flush()`
-and `clear()`. [`BulkInsertTest.java`](06-bulk-insert/src/test/java/com/hipatiya/examples/bulk/BulkInsertTest.java) counts the
-trips at the driver's socket, and also covers `order_inserts` and the ways to lose rows with `clear()`. `InsertMultipleTest`
+[`ProductImport.java`](06-bulk-insert/src/main/java/com/hipatiya/examples/bulk/ProductImport.java) has the loop with
+`flush()` and `clear()`.
+[`BulkInsertTest.java`](06-bulk-insert/src/test/java/com/hipatiya/examples/bulk/BulkInsertTest.java) counts the trips at
+the driver's socket, and also covers `order_inserts` and the ways to lose rows with `clear()`. `InsertMultipleTest`
 needs Hibernate 7 and is left out of the older profiles.
 
 ### 07-second-level-cache
@@ -141,13 +149,15 @@ A product costs 100 and is in the cache (Ehcache). The price goes to 120, and th
 | Another application | 100 | does not know |
 
 Two applications are two session factories in one JVM, each with its own cache manager.
-[`Checkout.java`](07-second-level-cache/src/main/java/com/hipatiya/examples/catalogue/Checkout.java) writes an order with the
-cached price and with the current one, and
+[`Checkout.java`](07-second-level-cache/src/main/java/com/hipatiya/examples/catalogue/Checkout.java) writes an order
+with the cached price and with the current one, and
 [`ehcache.xml`](07-second-level-cache/src/main/resources/ehcache.xml) has the regions.
 [`SecondLevelCacheTest.java`](07-second-level-cache/src/test/java/com/hipatiya/examples/catalogue/SecondLevelCacheTest.java)
-also sells the last unit twice from cached stock, saves an old copy over a new price, and counts the queries behind a cached
-category page while products are being sold. After an import with plain JDBC, `evict(Product.class)` and `evictAll()` fix the
-product page but leave a cached list as it was on Hibernate 6.6 and 7.4; `evictAllRegions()` clears both.
+also sells the last unit twice from cached stock, saves an old copy over a new price, and counts the queries behind a
+cached category page while products are being sold. After an import with plain JDBC, `evict(Product.class)` and
+`evictAll()` fix the product page but leave a cached list as it was on Hibernate 6.6 and 7.4; `evictAllRegions()` clears
+both. [`PriceImportTest.java`](07-second-level-cache/src/test/java/com/hipatiya/examples/catalogue/PriceImportTest.java)
+shows why the import should also move the version and clear the cache only after the commit.
 
 ### 08-plain-crud
 
@@ -165,8 +175,9 @@ An admin panel that shows, lists and edits products. 1,000 products, each with a
 
 [`ProductPage.java`](08-plain-crud/src/main/java/com/hipatiya/examples/crud/ProductPage.java) has the page and
 [`ProductEdit.java`](08-plain-crud/src/main/java/com/hipatiya/examples/crud/ProductEdit.java) the form.
-[`PlainCrudTest.java`](08-plain-crud/src/test/java/com/hipatiya/examples/crud/PlainCrudTest.java) also lets two people edit
-the same product, without a version, with `@DynamicUpdate` and with `@Version`.
+[`PlainCrudTest.java`](08-plain-crud/src/test/java/com/hipatiya/examples/crud/PlainCrudTest.java) also lets two people
+edit the same product, without a version, with `@DynamicUpdate` and with `@Version`, and calls the read-only method from
+an ordinary transaction, where `readOnly` is ignored.
 
 The code is written to make one point clear. It is not a payment system: there is no idempotency, ledger or audit trail.
 

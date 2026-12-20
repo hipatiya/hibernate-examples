@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.RollbackException;
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -19,6 +20,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.core.SpringVersion;
+import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** 1,000 products, each with price 100, discount 40 and a description of 5,000 characters. */
 class PlainCrudTest {
@@ -271,6 +274,38 @@ class PlainCrudTest {
     assertEquals(1, db.statements(() -> db.run(em -> new PriceRise(em).inOneStatement())).size());
     assertEquals(110, price(VersionedProduct.class));
     assertEquals("0", db.value("select version from VersionedProduct where id = 1"));
+  }
+
+  /** Hibernate compares with the version it loaded, so setting the form's version on the entity changes nothing. */
+  @Test
+  void settingTheVersionIsNotComparingIt() {
+    db.run(em -> new ProductEdit(em).applyIfUnchanged(1L, 0, new ProductForm("P1", 50, 40)));
+    db.run(
+        em -> {
+          VersionedProduct product = em.find(VersionedProduct.class, 1L);
+          setVersion(product, 0);
+          product.setPrice(100);
+          product.setDiscount(60);
+        });
+    assertEquals("100/60", priceAndDiscount(VersionedProduct.class));
+  }
+
+  private static void setVersion(VersionedProduct product, int version) {
+    try {
+      Field field = VersionedProduct.class.getDeclaredField("version");
+      field.setAccessible(true);
+      field.setInt(product, version);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** The method joins the caller's transaction, and its own readOnly is ignored. */
+  @Test
+  void readOnlyIsIgnoredInsideAnOrdinaryTransaction() {
+    new TransactionTemplate(new JpaTransactionManager(db.factory))
+        .executeWithoutResult(status -> db.page().showWithVatReadOnly(1L));
+    assertEquals(120, price(Product.class));
   }
 
   /** Somebody has product 1 open in the edit form while all prices go up, and then saves a new name. */

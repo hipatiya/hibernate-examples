@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config xmlns="http://www.ehcache.org/v3">
+  <cache alias="com.hipatiya.examples.catalogue.Product" uses-template="entities"/>
+  <cache alias="com.hipatiya.examples.catalogue.VersionedProduct" uses-template="entities"/>
+  <cache alias="com.hipatiya.examples.catalogue.ProductWithStock" uses-template="entities"/>
+  <cache alias="com.hipatiya.examples.catalogue.CachedStock" uses-template="entities"/>
+  <cache alias="default-query-results-region"><expiry><none/></expiry><heap unit="entries">1000</heap></cache>
+  <!-- when each table last changed: one entry per table, so 1000 is never reached. No expiry here -->
+  <cache alias="default-update-timestamps-region">
+    <expiry>
+      <none/>
+    </expiry>
+    <heap unit="entries">1000</heap>
+  </cache>
+
+  <cache-template name="entities">
+    <expiry>
+      <ttl unit="seconds">2</ttl>
+    </expiry>
+    <heap unit="entries">1000</heap>
+  </cache-template>
+</config>
